@@ -7,11 +7,7 @@ import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 import 'package:tracelet_platform_interface/tracelet_platform_interface.dart';
 
 import 'models/activity_change_event.dart';
-import 'models/attestation_config.dart';
-import 'models/audit_config.dart';
-import 'models/audit_proof.dart';
 import 'models/authorization_event.dart';
-import 'models/compliance_report.dart';
 import 'models/config.dart';
 import 'models/connectivity_change_event.dart';
 import 'models/device_info.dart';
@@ -23,8 +19,6 @@ import 'models/health_check.dart';
 import 'models/heartbeat_event.dart';
 import 'models/http_event.dart';
 import 'models/location.dart';
-import 'models/privacy_zone.dart';
-import 'models/privacy_zone_config.dart';
 import 'models/provider_change_event.dart';
 import 'models/route_context.dart';
 import 'models/sensors.dart';
@@ -174,9 +168,7 @@ class Tracelet {
         targetBudgetPerHour: config.geo.batteryBudgetPerHour,
         initialDistanceFilter: config.geo.distanceFilter,
         initialAccuracyIndex: config.geo.desiredAccuracy.index,
-        initialPeriodicInterval: config.geo.periodicLocationInterval > 0
-            ? config.geo.periodicLocationInterval
-            : null,
+        initialPeriodicInterval: null,
       );
     } else {
       _batteryBudgetEngine = null;
@@ -264,36 +256,6 @@ class Tracelet {
   /// tracking, saving significant battery.
   static Future<State> startGeofences() async {
     final result = await _platform.startGeofences();
-    return State.fromMap(result);
-  }
-
-  /// Start periodic one-shot location tracking mode.
-  ///
-  /// Instead of continuous GPS updates (which keep the GPS icon permanently
-  /// visible), this mode wakes every [GeoConfig.periodicLocationInterval]
-  /// seconds, performs a single location fix, dispatches the result, and
-  /// immediately turns the location provider off.
-  ///
-  /// The GPS icon (Android) / blue arrow (iOS) is only visible for ~5–10
-  /// seconds per fix instead of permanently.
-  ///
-  /// Configure via [GeoConfig]:
-  /// - `periodicLocationInterval` — seconds between fixes (default: 900 = 15 min)
-  /// - `periodicDesiredAccuracy` — accuracy per fix (default: `DesiredAccuracy.medium`)
-  /// - `periodicUseForegroundService` — use foreground service on Android (default: `false`)
-  /// - `periodicUseExactAlarms` — use exact alarms on Android (default: `false`)
-  ///
-  /// ```dart
-  /// await Tracelet.ready(Config(
-  ///   geo: GeoConfig(
-  ///     periodicLocationInterval: 1800,
-  ///     periodicDesiredAccuracy: DesiredAccuracy.medium,
-  ///   ),
-  /// ));
-  /// await Tracelet.startPeriodic();
-  /// ```
-  static Future<State> startPeriodic() async {
-    final result = await _platform.startPeriodic();
     return State.fromMap(result);
   }
 
@@ -1258,333 +1220,6 @@ class Tracelet {
       dispatchHandle.toRawHandle(),
     ]);
   }
-
-  // ---------------------------------------------------------------------------
-  // Audit Trail (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Verify the integrity of the tamper-proof audit trail.
-  ///
-  /// Walks all location records in chain order, re-computes each SHA-256
-  /// hash, and compares it to the stored hash. Returns an
-  /// [AuditVerification] describing the result.
-  ///
-  /// If any record has been inserted, deleted, or modified,
-  /// [AuditVerification.isValid] will be `false` and
-  /// [AuditVerification.brokenAtIndex] / [AuditVerification.brokenAtUuid]
-  /// will indicate where the chain was broken.
-  ///
-  /// ```dart
-  /// final result = await Tracelet.verifyAuditTrail();
-  /// if (result.isValid) {
-  ///   print('Chain intact: ${result.verifiedRecords} records');
-  /// } else {
-  ///   print('Tampered at index ${result.brokenAtIndex}');
-  /// }
-  /// ```
-  ///
-  /// Requires [AuditConfig.enabled] to be `true` in the configuration.
-  static Future<AuditVerification> verifyAuditTrail() async {
-    final map = await _platform.verifyAuditTrail();
-    return AuditVerification.fromMap(map);
-  }
-
-  /// **Enterprise** — Get the audit proof for a specific location record.
-  ///
-  /// Returns the [AuditProof] containing the SHA-256 hash, previous hash,
-  /// and chain index for the location identified by [uuid]. Returns `null`
-  /// if audit trail is disabled or the record does not exist.
-  ///
-  /// ```dart
-  /// final proof = await Tracelet.getAuditProof(location.uuid);
-  /// if (proof != null) {
-  ///   print('Hash: ${proof.hash}');
-  ///   print('Chain index: ${proof.chainIndex}');
-  /// }
-  /// ```
-  static Future<AuditProof?> getAuditProof(String uuid) async {
-    final map = await _platform.getAuditProof(uuid);
-    if (map == null) return null;
-    return AuditProof.fromMap(map);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Privacy Zones (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Add a single [PrivacyZone].
-  ///
-  /// Privacy zones define geographic areas where location tracking behaviour
-  /// changes according to the zone's [PrivacyZoneAction]:
-  ///
-  /// - [PrivacyZoneAction.exclude] — locations inside the zone are dropped
-  ///   entirely (not persisted, not dispatched).
-  /// - [PrivacyZoneAction.degrade] — coordinates are degraded to
-  ///   [PrivacyZone.degradedAccuracyMeters] precision before persisting
-  ///   and dispatching.
-  /// - [PrivacyZoneAction.eventOnly] — locations are dispatched to Dart
-  ///   listeners but NOT persisted to the database.
-  ///
-  /// Requires [PrivacyZoneConfig.enabled] to be `true` in the configuration.
-  ///
-  /// ```dart
-  /// await Tracelet.addPrivacyZone(PrivacyZone(
-  ///   identifier: 'home',
-  ///   latitude: 37.7749,
-  ///   longitude: -122.4194,
-  ///   radius: 200,
-  ///   action: PrivacyZoneAction.exclude,
-  /// ));
-  /// ```
-  static Future<bool> addPrivacyZone(PrivacyZone zone) {
-    return _platform.addPrivacyZone(zone.toMap());
-  }
-
-  /// **Enterprise** — Add multiple [PrivacyZone]s at once.
-  static Future<bool> addPrivacyZones(List<PrivacyZone> zones) {
-    return _platform.addPrivacyZones(
-      zones.map((z) => z.toMap()).toList(growable: false),
-    );
-  }
-
-  /// **Enterprise** — Remove a privacy zone by its `identifier`.
-  static Future<bool> removePrivacyZone(String identifier) {
-    return _platform.removePrivacyZone(identifier);
-  }
-
-  /// **Enterprise** — Remove all privacy zones.
-  static Future<bool> removePrivacyZones() {
-    return _platform.removePrivacyZones();
-  }
-
-  /// **Enterprise** — Get all registered privacy zones.
-  ///
-  /// ```dart
-  /// final zones = await Tracelet.getPrivacyZones();
-  /// for (final zone in zones) {
-  ///   print('${zone.identifier}: ${zone.action}');
-  /// }
-  /// ```
-  static Future<List<PrivacyZone>> getPrivacyZones() async {
-    final result = await _platform.getPrivacyZones();
-    return result.map(PrivacyZone.fromMap).toList();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Encrypted Database (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Check if the database is currently encrypted.
-  ///
-  /// Returns `true` if the SQLite database is using AES-256 encryption
-  /// via SQLCipher.
-  ///
-  /// ```dart
-  /// final encrypted = await Tracelet.isDatabaseEncrypted();
-  /// print('Database encrypted: $encrypted');
-  /// ```
-  static Future<bool> isDatabaseEncrypted() {
-    return _platform.isDatabaseEncrypted();
-  }
-
-  /// **Enterprise** — Encrypt an existing unencrypted database.
-  ///
-  /// Performs a one-time migration from unencrypted to AES-256 encrypted
-  /// SQLite. All existing data is preserved. Returns `true` on success.
-  ///
-  /// If the database is already encrypted, returns `true` immediately.
-  ///
-  /// ```dart
-  /// final success = await Tracelet.encryptDatabase();
-  /// print('Migration result: $success');
-  /// ```
-  static Future<bool> encryptDatabase() {
-    return _platform.encryptDatabase();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Device Attestation (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Request a fresh device attestation token.
-  ///
-  /// Returns an [AttestationToken] from the platform's hardware-backed
-  /// security module, proving the device is genuine and untampered.
-  ///
-  /// - **Android**: Google Play Integrity API token.
-  /// - **iOS**: App Attest assertion.
-  /// - **Web**: Returns `null` (not supported).
-  ///
-  /// ```dart
-  /// final token = await Tracelet.getAttestationToken();
-  /// if (token != null) {
-  ///   print('Provider: ${token.provider}');
-  /// }
-  /// ```
-  static Future<AttestationToken?> getAttestationToken() async {
-    final map = await _platform.getAttestationToken();
-    if (map == null) return null;
-    return AttestationToken.fromMap(map);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Dead Reckoning (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Get the current dead reckoning state.
-  ///
-  /// Returns a map with the DR state when active (`active`, `elapsed`,
-  /// `estimatedAccuracy`), or `null` if dead reckoning is disabled or
-  /// GPS signal is available.
-  ///
-  /// ```dart
-  /// final state = await Tracelet.getDeadReckoningState();
-  /// if (state != null && state['active'] == true) {
-  ///   print('DR active for ${state['elapsed']}s');
-  /// }
-  /// ```
-  static Future<Map<String, Object?>?> getDeadReckoningState() {
-    return _platform.getDeadReckoningState();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Carbon Estimator (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Get cumulative CO₂ emissions report.
-  ///
-  /// Calculates emissions based on detected transport mode and distance.
-  /// Uses EU EEA 2024 average emission factors.
-  ///
-  /// ```dart
-  /// final report = await Tracelet.getCarbonReport();
-  /// print('Total: ${report['totalCarbonGrams']}g CO₂');
-  /// ```
-  static Future<Map<String, Object?>> getCarbonReport([
-    Map<String, Object?>? query,
-  ]) {
-    return _platform.getCarbonReport(query);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Compliance Report (Enterprise)
-  // ---------------------------------------------------------------------------
-
-  /// **Enterprise** — Generate a GDPR Article 30 / CCPA compliance report.
-  ///
-  /// Aggregates all location data processing information into a structured
-  /// [ComplianceReport]: data inventory, retention policy, privacy measures,
-  /// data destinations, audit trail status, and consent status.
-  ///
-  /// The report can be exported as JSON ([ComplianceReport.toJson]) for
-  /// automated compliance tooling, or as Markdown ([ComplianceReport.toMarkdown])
-  /// for human review.
-  ///
-  /// ```dart
-  /// final report = await Tracelet.generateComplianceReport();
-  /// print(report.toMarkdown());
-  /// ```
-  static Future<ComplianceReport> generateComplianceReport() async {
-    // Gather all data in parallel for efficiency.
-    final results = await Future.wait([
-      _platform.getState(), // 0
-      _platform.getCount(), // 1
-      _platform.getPermissionStatus(), // 2
-      _platform.getMotionPermissionStatus(), // 3
-      _platform.getPrivacyZones(), // 4
-      _platform.getLocations(<String, Object?>{
-        'limit': 1,
-        'order': 0,
-      }), // 5 oldest
-      _platform.getLocations(<String, Object?>{
-        'limit': 1,
-        'order': 1,
-      }), // 6 newest
-      _platform.isDatabaseEncrypted(), // 7
-    ]);
-
-    final stateMap = Map<String, Object?>.from(results[0] as Map);
-    final count = results[1] as int;
-    final locationPerm = results[2] as int;
-    final motionPerm = results[3] as int;
-    final zones = (results[4] as List)
-        .map((z) => Map<String, Object?>.from(z as Map))
-        .toList();
-    final oldestList = (results[5] as List)
-        .map((l) => Map<String, Object?>.from(l as Map))
-        .toList();
-    final newestList = (results[6] as List)
-        .map((l) => Map<String, Object?>.from(l as Map))
-        .toList();
-    final dbEncrypted = results[7] as bool;
-
-    final state = State.fromMap(stateMap);
-
-    // Extract config values from the raw state map for compliance data.
-    final rawConfig = stateMap['config'];
-    final configMap = rawConfig is Map
-        ? Map<String, Object?>.from(rawConfig)
-        : null;
-    final rawGeo = configMap?['geo'];
-    final geoMap = rawGeo is Map ? Map<String, Object?>.from(rawGeo) : null;
-    final rawHttp = configMap?['http'];
-    final httpMap = rawHttp is Map ? Map<String, Object?>.from(rawHttp) : null;
-    final rawAudit = configMap?['audit'];
-    final auditMap = rawAudit is Map
-        ? Map<String, Object?>.from(rawAudit)
-        : null;
-    final rawPersist = configMap?['persistence'];
-    final persistMap = rawPersist is Map
-        ? Map<String, Object?>.from(rawPersist)
-        : null;
-
-    // Extract timestamps from oldest/newest records.
-    // Android sends timestamps as int (millis), iOS sends as String (ISO8601).
-    final oldestRaw = oldestList.isNotEmpty
-        ? oldestList.first['timestamp']
-        : null;
-    final newestRaw = newestList.isNotEmpty
-        ? newestList.first['timestamp']
-        : null;
-    final oldestTs = oldestRaw is String
-        ? oldestRaw
-        : oldestRaw is int
-        ? DateTime.fromMillisecondsSinceEpoch(oldestRaw).toIso8601String()
-        : null;
-    final newestTs = newestRaw is String
-        ? newestRaw
-        : newestRaw is int
-        ? DateTime.fromMillisecondsSinceEpoch(newestRaw).toIso8601String()
-        : null;
-
-    return ComplianceReport(
-      generatedAt: DateTime.now(),
-      totalLocationsStored: count,
-      totalLocationsSynced: 0, // Not tracked separately yet
-      maxDaysToPersist: persistMap?['maxDaysToPersist'] as int? ?? -1,
-      maxRecordsToPersist: persistMap?['maxRecordsToPersist'] as int? ?? -1,
-      oldestRecord: oldestTs,
-      newestRecord: newestTs,
-      databaseEncrypted: dbEncrypted,
-      activePrivacyZones: zones.length,
-      privacyZoneIdentifiers: zones
-          .map((z) => z['identifier'] as String? ?? '')
-          .toList(),
-      httpSyncUrl: httpMap?['url'] as String?,
-      autoSyncEnabled: httpMap?['autoSync'] as bool? ?? true,
-      auditTrailEnabled: auditMap?['enabled'] as bool? ?? false,
-      auditTrailValid: null, // Not verified until explicitly called
-      locationPermissionStatus: locationPerm,
-      motionPermissionStatus: motionPerm,
-      sparseUpdatesEnabled: geoMap?['enableSparseUpdates'] as bool? ?? false,
-      kalmanFilterEnabled: _useKalmanFilter,
-      deltaCompressionEnabled:
-          httpMap?['enableDeltaCompression'] as bool? ?? false,
-      trackingEnabled: state.enabled,
-      trackingMode: state.trackingMode.name,
-    );
-  }
-
   // ---------------------------------------------------------------------------
   // Event Subscriptions
   // ---------------------------------------------------------------------------
@@ -1745,26 +1380,6 @@ class Tracelet {
               status: e.status,
               responseText: e.responseText,
             ),
-          )
-          .listen(callback),
-    );
-  }
-
-  /// Subscribe to schedule events.
-  ///
-  /// Fires when the scheduler starts or stops a tracking period.
-  static StreamSubscription<State> onSchedule(void Function(State) callback) {
-    return _tracked(
-      _platform.scheduleEvents
-          .map(
-            (s) => State.fromMap({
-              'enabled': s.enabled,
-              'isMoving': s.isMoving,
-              'trackingMode': s.trackingMode,
-              'schedulerEnabled': s.schedulerEnabled,
-              'odometer': s.odometer,
-              'lastLocationTimestamp': s.lastLocationTimestamp,
-            }),
           )
           .listen(callback),
     );
@@ -2099,10 +1714,6 @@ class Tracelet {
       'distanceFilter': adjustment.newDistanceFilter,
       'desiredAccuracy': adjustment.newDesiredAccuracy,
     };
-    if (adjustment.newPeriodicInterval != null) {
-      geoUpdate['periodicLocationInterval'] = adjustment.newPeriodicInterval;
-    }
-
     // Update the Dart-side location processor to match.
     final processor = _locationProcessor;
     if (processor != null) {

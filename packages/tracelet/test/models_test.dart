@@ -21,11 +21,6 @@ void main() {
       expect(config.logger.logLevel, LogLevel.info);
       expect(config.motion.stopTimeout, 5);
       expect(config.geofence.geofenceInitialTriggerEntry, true);
-      // Periodic mode defaults
-      expect(config.geo.periodicLocationInterval, 900);
-      expect(config.geo.periodicDesiredAccuracy, DesiredAccuracy.medium);
-      expect(config.geo.periodicUseForegroundService, false);
-      expect(config.geo.periodicUseExactAlarms, false);
     });
 
     test('round-trip serialization preserves all fields', () {
@@ -120,33 +115,6 @@ void main() {
       final restored = Config.fromMap(config.toMap());
       expect(restored.http.extras, {'httpKey': 'httpVal'});
       expect(restored.persistence.extras, {'dbKey': 'dbVal'});
-    });
-
-    test('round-trip preserves periodic config options', () {
-      const config = Config(
-        geo: GeoConfig(
-          periodicLocationInterval: 1800,
-          periodicDesiredAccuracy: DesiredAccuracy.high,
-          periodicUseForegroundService: true,
-          periodicUseExactAlarms: true,
-        ),
-      );
-
-      final map = config.toMap();
-      final restored = Config.fromMap(map);
-
-      expect(restored.geo.periodicLocationInterval, 1800);
-      expect(restored.geo.periodicDesiredAccuracy, DesiredAccuracy.high);
-      expect(restored.geo.periodicUseForegroundService, true);
-      expect(restored.geo.periodicUseExactAlarms, true);
-    });
-
-    test('periodic config defaults are correct in fromMap with empty map', () {
-      final config = Config.fromMap(const {});
-      expect(config.geo.periodicLocationInterval, 900);
-      expect(config.geo.periodicDesiredAccuracy, DesiredAccuracy.medium);
-      expect(config.geo.periodicUseForegroundService, false);
-      expect(config.geo.periodicUseExactAlarms, false);
     });
 
     test('fromMap supports both nested and flat formats', () {
@@ -1554,59 +1522,6 @@ void main() {
     });
   });
 
-  // ==========================================================================
-  // HashAlgorithm enum parsing
-  // ==========================================================================
-  group('HashAlgorithm', () {
-    test('AuditConfig defaults to sha256', () {
-      const config = AuditConfig();
-      expect(config.hashAlgorithm, HashAlgorithm.sha256);
-    });
-
-    test('fromMap parses SHA-256 string', () {
-      final config = AuditConfig.fromMap(const {'hashAlgorithm': 'SHA-256'});
-      expect(config.hashAlgorithm, HashAlgorithm.sha256);
-    });
-
-    test('fromMap parses SHA-384 string', () {
-      final config = AuditConfig.fromMap(const {'hashAlgorithm': 'SHA-384'});
-      expect(config.hashAlgorithm, HashAlgorithm.sha384);
-    });
-
-    test('fromMap parses SHA-512 string', () {
-      final config = AuditConfig.fromMap(const {'hashAlgorithm': 'SHA-512'});
-      expect(config.hashAlgorithm, HashAlgorithm.sha512);
-    });
-
-    test('fromMap defaults unknown string to sha256', () {
-      final config = AuditConfig.fromMap(const {'hashAlgorithm': 'MD5'});
-      expect(config.hashAlgorithm, HashAlgorithm.sha256);
-    });
-
-    test('fromMap defaults missing key to sha256', () {
-      final config = AuditConfig.fromMap(const <String, Object?>{});
-      expect(config.hashAlgorithm, HashAlgorithm.sha256);
-    });
-
-    test('toMap serializes to standard string format', () {
-      const config = AuditConfig(hashAlgorithm: HashAlgorithm.sha256);
-      expect(config.toMap()['hashAlgorithm'], 'SHA-256');
-
-      const config384 = AuditConfig(hashAlgorithm: HashAlgorithm.sha384);
-      expect(config384.toMap()['hashAlgorithm'], 'SHA-384');
-
-      const config512 = AuditConfig(hashAlgorithm: HashAlgorithm.sha512);
-      expect(config512.toMap()['hashAlgorithm'], 'SHA-512');
-    });
-
-    test('round-trip preserves all algorithm values', () {
-      for (final algo in HashAlgorithm.values) {
-        final config = AuditConfig(hashAlgorithm: algo);
-        final restored = AuditConfig.fromMap(config.toMap());
-        expect(restored.hashAlgorithm, algo);
-      }
-    });
-  });
 
   // ==========================================================================
   // triggerActivities Set<ActivityType> parsing

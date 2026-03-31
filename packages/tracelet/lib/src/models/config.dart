@@ -2,10 +2,6 @@ import 'package:meta/meta.dart';
 import 'package:tracelet_platform_interface/tracelet_platform_interface.dart';
 
 import '_helpers.dart';
-import 'attestation_config.dart';
-import 'audit_config.dart';
-import 'privacy_zone_config.dart';
-import 'security_config.dart';
 
 /// Top-level compound configuration for Tracelet.
 ///
@@ -17,20 +13,12 @@ import 'security_config.dart';
 /// - [motion] — Motion detection sensitivity
 /// - [geofence] — Geofence proximity and trigger rules
 /// - [persistence] — Database retention, templates, extras
-/// - [audit] — Tamper-proof location audit trail (Enterprise)
-/// - [privacyZone] — Geographic privacy zone controls (Enterprise)
-/// - [security] — At-rest database encryption (Enterprise)
-/// - [attestation] — Device integrity attestation (Enterprise)
 ///
 /// ```dart
 /// final config = Config(
 ///   geo: GeoConfig(desiredAccuracy: DesiredAccuracy.high, distanceFilter: 10),
 ///   http: HttpConfig(url: 'https://example.com/locations'),
 ///   persistence: PersistenceConfig(maxDaysToPersist: 14),
-///   audit: AuditConfig(enabled: true), // Enterprise: tamper-proof chain
-///   privacyZone: PrivacyZoneConfig(enabled: true), // Enterprise: privacy zones
-///   security: SecurityConfig(encryptDatabase: true), // Enterprise: encryption
-///   attestation: AttestationConfig(enabled: true), // Enterprise: device attestation
 /// );
 /// ```
 @immutable
@@ -46,10 +34,6 @@ class Config {
     this.motion = const MotionConfig(),
     this.geofence = const GeofenceConfig(),
     this.persistence = const PersistenceConfig(),
-    this.audit = const AuditConfig(),
-    this.privacyZone = const PrivacyZoneConfig(),
-    this.security = const SecurityConfig(),
-    this.attestation = const AttestationConfig(),
   });
 
   /// Location accuracy and sampling settings.
@@ -73,33 +57,6 @@ class Config {
   /// Data persistence and database settings.
   final PersistenceConfig persistence;
 
-  /// **Enterprise** — Tamper-proof location audit trail settings.
-  ///
-  /// When [AuditConfig.enabled] is `true`, every persisted location is
-  /// SHA-256 hashed and chained to the previous record, creating a
-  /// cryptographic proof of data integrity.
-  final AuditConfig audit;
-
-  /// **Enterprise** — Privacy zone controls.
-  ///
-  /// When [PrivacyZoneConfig.enabled] is `true`, registered privacy
-  /// zones are evaluated against each incoming location, and the
-  /// configured action (exclude, degrade, or event-only) is applied.
-  final PrivacyZoneConfig privacyZone;
-
-  /// **Enterprise** — At-rest database encryption.
-  ///
-  /// When [SecurityConfig.encryptDatabase] is `true`, the SQLite database
-  /// is encrypted using AES-256 via SQLCipher. A secure random key is
-  /// managed by the platform (Android Keystore / iOS Keychain).
-  final SecurityConfig security;
-
-  /// **Enterprise** — Device integrity attestation.
-  ///
-  /// When [AttestationConfig.enabled] is `true`, an attestation token is
-  /// generated periodically and attached to HTTP sync payloads, proving
-  /// locations came from a genuine, non-rooted/jailbroken device.
-  final AttestationConfig attestation;
 
   /// Creates a [Config] from a flat or nested map.
   ///
@@ -115,10 +72,6 @@ class Config {
     final motionMap = safeMap(map['motion']);
     final geofenceMap = safeMap(map['geofence']);
     final persistenceMap = safeMap(map['persistence']);
-    final auditMap = safeMap(map['audit']);
-    final privacyZoneMap = safeMap(map['privacyZone'] ?? map['privacy_zone']);
-    final securityMap = safeMap(map['security']);
-    final attestationMap = safeMap(map['attestation']);
 
     return Config(
       geo: geoMap != null ? GeoConfig.fromMap(geoMap) : GeoConfig.fromMap(map),
@@ -138,18 +91,6 @@ class Config {
       persistence: persistenceMap != null
           ? PersistenceConfig.fromMap(persistenceMap)
           : PersistenceConfig.fromMap(map),
-      audit: auditMap != null
-          ? AuditConfig.fromMap(auditMap)
-          : AuditConfig.fromMap(map),
-      privacyZone: privacyZoneMap != null
-          ? PrivacyZoneConfig.fromMap(privacyZoneMap)
-          : PrivacyZoneConfig.fromMap(map),
-      security: securityMap != null
-          ? SecurityConfig.fromMap(securityMap)
-          : SecurityConfig.fromMap(map),
-      attestation: attestationMap != null
-          ? AttestationConfig.fromMap(attestationMap)
-          : AttestationConfig.fromMap(map),
     );
   }
 
@@ -163,19 +104,13 @@ class Config {
       'motion': motion.toMap(),
       'geofence': geofence.toMap(),
       'persistence': persistence.toMap(),
-      'audit': audit.toMap(),
-      'privacyZone': privacyZone.toMap(),
-      'security': security.toMap(),
-      'attestation': attestation.toMap(),
     };
   }
 
   @override
   String toString() =>
       'Config(geo: $geo, app: $app, http: $http, logger: $logger, '
-      'motion: $motion, geofence: $geofence, persistence: $persistence, '
-      'audit: $audit, privacyZone: $privacyZone, '
-      'security: $security, attestation: $attestation)';
+      'motion: $motion, geofence: $geofence, persistence: $persistence)';
 
   @override
   bool operator ==(Object other) =>
@@ -188,11 +123,7 @@ class Config {
           logger == other.logger &&
           motion == other.motion &&
           geofence == other.geofence &&
-          persistence == other.persistence &&
-          audit == other.audit &&
-          privacyZone == other.privacyZone &&
-          security == other.security &&
-          attestation == other.attestation;
+          persistence == other.persistence;
 
   @override
   int get hashCode => Object.hash(
@@ -203,10 +134,6 @@ class Config {
     motion,
     geofence,
     persistence,
-    audit,
-    privacyZone,
-    security,
-    attestation,
   );
 }
 
@@ -241,7 +168,6 @@ class GeoConfig {
     this.activityType = LocationActivityType.other,
     this.disableElasticity = false,
     this.elasticityMultiplier = 1.0,
-    this.stopAfterElapsedMinutes = -1,
     this.deferTime = 0,
     this.allowIdenticalLocations = false,
     this.geofenceModeHighAccuracy = false,
@@ -253,16 +179,9 @@ class GeoConfig {
     this.disableLocationAuthorizationAlert = false,
     this.enableTimestampMeta = false,
     this.enableAdaptiveMode = false,
-    this.periodicLocationInterval = 900,
-    this.periodicDesiredAccuracy = DesiredAccuracy.medium,
-    this.periodicUseForegroundService = false,
-    this.periodicUseExactAlarms = false,
     this.enableSparseUpdates = false,
     this.sparseDistanceThreshold = 50.0,
     this.sparseMaxIdleSeconds = 300,
-    this.enableDeadReckoning = false,
-    this.deadReckoningActivationDelay = 10,
-    this.deadReckoningMaxDuration = 120,
     this.batteryBudgetPerHour = 0.0,
     this.filter,
   });
@@ -310,10 +229,6 @@ class GeoConfig {
   /// Higher values reduce location recordings at higher speeds. Defaults to `1.0`.
   /// Only effective when [disableElasticity] is `false`.
   final double elasticityMultiplier;
-
-  /// Automatically stop tracking after this many minutes of continuous
-  /// operation. Defaults to `-1` (disabled).
-  final int stopAfterElapsedMinutes;
 
   /// `[Android only]` Maximum wait time (ms) for location updates.
   /// Defaults to `0`.
@@ -384,45 +299,6 @@ class GeoConfig {
   /// ```
   final bool enableAdaptiveMode;
 
-  /// Interval (in seconds) between one-shot location fixes in
-  /// [TrackingMode.periodic] mode.
-  ///
-  /// Defaults to `900` (15 minutes). Range: 60–43200 (1 min–12 hrs).
-  ///
-  /// On Android with WorkManager (default), the minimum effective interval
-  /// is 15 minutes due to platform constraints. Use
-  /// [periodicUseForegroundService] for shorter intervals.
-  final int periodicLocationInterval;
-
-  /// Desired accuracy for periodic one-shot fixes.
-  ///
-  /// Defaults to [DesiredAccuracy.medium] (~200m, WiFi/cell, no GPS radio).
-  /// Set to [DesiredAccuracy.high] if GPS-level precision is required per
-  /// fix, at the cost of higher per-fix battery usage.
-  final DesiredAccuracy periodicDesiredAccuracy;
-
-  /// `[Android only]` Whether to use a foreground service for periodic mode.
-  ///
-  /// When `false` (default), periodic mode uses WorkManager — no persistent
-  /// notification, no GPS icon between fixes, maximum battery savings.
-  /// Minimum interval: 15 minutes.
-  ///
-  /// When `true`, keeps a foreground service with a persistent notification
-  /// and uses a `Handler.postDelayed` timer for precise, sub-15-minute
-  /// intervals. The notification is visible but the GPS icon only appears
-  /// during each ~5-second fix.
-  final bool periodicUseForegroundService;
-
-  /// `[Android only]` Use exact alarms instead of WorkManager for periodic
-  /// scheduling.
-  ///
-  /// When `true` and [periodicUseForegroundService] is `false`, uses
-  /// `AlarmManager.setExactAndAllowWhileIdle()` for more precise timing.
-  /// Requires `SCHEDULE_EXACT_ALARM` permission on API 31+.
-  ///
-  /// Defaults to `false`.
-  final bool periodicUseExactAlarms;
-
   /// Enable sparse updates. When true, locations that haven't moved
   /// beyond [sparseDistanceThreshold] meters from the last recorded
   /// location are silently dropped.
@@ -448,27 +324,6 @@ class GeoConfig {
   /// `0` = disabled (no forced updates — only movement triggers recording).
   /// Defaults to `300` (5 minutes).
   final int sparseMaxIdleSeconds;
-
-  /// Enable dead reckoning when GPS signal is lost.
-  ///
-  /// When `true` and GPS signal is lost for longer than
-  /// [deadReckoningActivationDelay] seconds, the plugin switches to inertial
-  /// navigation using accelerometer + gyroscope + compass to estimate
-  /// position. Requires accelerometer + gyroscope (most modern devices).
-  ///
-  /// Defaults to `false`.
-  final bool enableDeadReckoning;
-
-  /// Seconds of GPS absence before dead reckoning activates.
-  ///
-  /// Defaults to `10`.
-  final int deadReckoningActivationDelay;
-
-  /// Maximum duration (seconds) of dead reckoning before stopping.
-  ///
-  /// IMU drift makes estimates unreliable beyond ~2 minutes.
-  /// Defaults to `120`.
-  final int deadReckoningMaxDuration;
 
   /// Maximum battery consumption per hour (percentage points).
   ///
@@ -518,10 +373,6 @@ class GeoConfig {
         map['elasticityMultiplier'],
         fallback: 1.0,
       ),
-      stopAfterElapsedMinutes: ensureInt(
-        map['stopAfterElapsedMinutes'],
-        fallback: -1,
-      ),
       deferTime: ensureInt(map['deferTime'], fallback: 0),
       allowIdenticalLocations: ensureBool(
         map['allowIdenticalLocations'],
@@ -562,23 +413,6 @@ class GeoConfig {
         map['enableAdaptiveMode'],
         fallback: false,
       ),
-      periodicLocationInterval: ensureInt(
-        map['periodicLocationInterval'],
-        fallback: 900,
-      ),
-      periodicDesiredAccuracy:
-          DesiredAccuracy.values[ensureInt(
-            map['periodicDesiredAccuracy'],
-            fallback: 1,
-          ).clamp(0, DesiredAccuracy.values.length - 1)],
-      periodicUseForegroundService: ensureBool(
-        map['periodicUseForegroundService'],
-        fallback: false,
-      ),
-      periodicUseExactAlarms: ensureBool(
-        map['periodicUseExactAlarms'],
-        fallback: false,
-      ),
       enableSparseUpdates: ensureBool(
         map['enableSparseUpdates'],
         fallback: false,
@@ -590,18 +424,6 @@ class GeoConfig {
       sparseMaxIdleSeconds: ensureInt(
         map['sparseMaxIdleSeconds'],
         fallback: 300,
-      ),
-      enableDeadReckoning: ensureBool(
-        map['enableDeadReckoning'],
-        fallback: false,
-      ),
-      deadReckoningActivationDelay: ensureInt(
-        map['deadReckoningActivationDelay'],
-        fallback: 10,
-      ),
-      deadReckoningMaxDuration: ensureInt(
-        map['deadReckoningMaxDuration'],
-        fallback: 120,
       ),
       batteryBudgetPerHour: ensureDouble(
         map['batteryBudgetPerHour'],
@@ -623,7 +445,6 @@ class GeoConfig {
       'activityType': activityType.index,
       'disableElasticity': disableElasticity,
       'elasticityMultiplier': elasticityMultiplier,
-      'stopAfterElapsedMinutes': stopAfterElapsedMinutes,
       'deferTime': deferTime,
       'allowIdenticalLocations': allowIdenticalLocations,
       'geofenceModeHighAccuracy': geofenceModeHighAccuracy,
@@ -638,16 +459,9 @@ class GeoConfig {
       'disableLocationAuthorizationAlert': disableLocationAuthorizationAlert,
       'enableTimestampMeta': enableTimestampMeta,
       'enableAdaptiveMode': enableAdaptiveMode,
-      'periodicLocationInterval': periodicLocationInterval,
-      'periodicDesiredAccuracy': periodicDesiredAccuracy.index,
-      'periodicUseForegroundService': periodicUseForegroundService,
-      'periodicUseExactAlarms': periodicUseExactAlarms,
       'enableSparseUpdates': enableSparseUpdates,
       'sparseDistanceThreshold': sparseDistanceThreshold,
       'sparseMaxIdleSeconds': sparseMaxIdleSeconds,
-      'enableDeadReckoning': enableDeadReckoning,
-      'deadReckoningActivationDelay': deadReckoningActivationDelay,
-      'deadReckoningMaxDuration': deadReckoningMaxDuration,
       'batteryBudgetPerHour': batteryBudgetPerHour,
       if (filter != null) 'filter': filter!.toMap(),
     };
@@ -679,7 +493,6 @@ class GeoConfig {
           activityType == other.activityType &&
           disableElasticity == other.disableElasticity &&
           elasticityMultiplier == other.elasticityMultiplier &&
-          stopAfterElapsedMinutes == other.stopAfterElapsedMinutes &&
           deferTime == other.deferTime &&
           allowIdenticalLocations == other.allowIdenticalLocations &&
           geofenceModeHighAccuracy == other.geofenceModeHighAccuracy &&
@@ -694,16 +507,9 @@ class GeoConfig {
               other.disableLocationAuthorizationAlert &&
           enableTimestampMeta == other.enableTimestampMeta &&
           enableAdaptiveMode == other.enableAdaptiveMode &&
-          periodicLocationInterval == other.periodicLocationInterval &&
-          periodicDesiredAccuracy == other.periodicDesiredAccuracy &&
-          periodicUseForegroundService == other.periodicUseForegroundService &&
-          periodicUseExactAlarms == other.periodicUseExactAlarms &&
           enableSparseUpdates == other.enableSparseUpdates &&
           sparseDistanceThreshold == other.sparseDistanceThreshold &&
           sparseMaxIdleSeconds == other.sparseMaxIdleSeconds &&
-          enableDeadReckoning == other.enableDeadReckoning &&
-          deadReckoningActivationDelay == other.deadReckoningActivationDelay &&
-          deadReckoningMaxDuration == other.deadReckoningMaxDuration &&
           batteryBudgetPerHour == other.batteryBudgetPerHour &&
           filter == other.filter;
 
@@ -718,7 +524,6 @@ class GeoConfig {
     activityType,
     disableElasticity,
     elasticityMultiplier,
-    stopAfterElapsedMinutes,
     deferTime,
     allowIdenticalLocations,
     geofenceModeHighAccuracy,
@@ -730,16 +535,9 @@ class GeoConfig {
     disableLocationAuthorizationAlert,
     enableTimestampMeta,
     enableAdaptiveMode,
-    periodicLocationInterval,
-    periodicDesiredAccuracy,
-    periodicUseForegroundService,
-    periodicUseExactAlarms,
     enableSparseUpdates,
     sparseDistanceThreshold,
     sparseMaxIdleSeconds,
-    enableDeadReckoning,
-    deadReckoningActivationDelay,
-    deadReckoningMaxDuration,
     batteryBudgetPerHour,
     filter,
   ]);
@@ -934,8 +732,6 @@ class AppConfig {
     this.stopOnTerminate = true,
     this.startOnBoot = false,
     this.heartbeatInterval = 60,
-    this.schedule = const <String>[],
-    this.scheduleUseAlarmManager = false,
     this.preventSuspend = false,
     this.foregroundService = const ForegroundServiceConfig(),
     this.remoteConfigUrl,
@@ -956,17 +752,6 @@ class AppConfig {
   ///
   /// Set to `-1` to disable heartbeat.
   final int heartbeatInterval;
-
-  /// Scheduled tracking windows. Each string is a cron-like expression.
-  ///
-  /// Example: `['1-7 09:00-17:00']` (Mon–Sun, 9am–5pm).
-  final List<String> schedule;
-
-  /// `[Android only]` Use `AlarmManager` for precise schedule execution.
-  ///
-  /// By default, schedules use `JobScheduler` / `WorkManager` which may
-  /// defer execution. Set `true` for exact-time scheduling. Defaults to `false`.
-  final bool scheduleUseAlarmManager;
 
   /// `[iOS only]` Play a silent audio clip to keep the app alive in the
   /// background, preventing iOS from suspending it.
@@ -1006,25 +791,12 @@ class AppConfig {
 
   /// Creates an [AppConfig] from a map.
   factory AppConfig.fromMap(Map<String, Object?> map) {
-    final rawSchedule = map['schedule'];
-    final scheduleList = <String>[];
-    if (rawSchedule is List) {
-      for (final item in rawSchedule) {
-        if (item is String) scheduleList.add(item);
-      }
-    }
-
     final fgMap = safeMap(map['foregroundService']);
 
     return AppConfig(
       stopOnTerminate: ensureBool(map['stopOnTerminate'], fallback: true),
       startOnBoot: ensureBool(map['startOnBoot'], fallback: false),
       heartbeatInterval: ensureInt(map['heartbeatInterval'], fallback: 60),
-      schedule: scheduleList,
-      scheduleUseAlarmManager: ensureBool(
-        map['scheduleUseAlarmManager'],
-        fallback: false,
-      ),
       preventSuspend: ensureBool(map['preventSuspend'], fallback: false),
       foregroundService: fgMap != null
           ? ForegroundServiceConfig.fromMap(fgMap)
@@ -1048,8 +820,6 @@ class AppConfig {
       'stopOnTerminate': stopOnTerminate,
       'startOnBoot': startOnBoot,
       'heartbeatInterval': heartbeatInterval,
-      'schedule': schedule,
-      'scheduleUseAlarmManager': scheduleUseAlarmManager,
       'preventSuspend': preventSuspend,
       'foregroundService': foregroundService.toMap(),
       'remoteConfigUrl': remoteConfigUrl,
@@ -1073,7 +843,6 @@ class AppConfig {
           stopOnTerminate == other.stopOnTerminate &&
           startOnBoot == other.startOnBoot &&
           heartbeatInterval == other.heartbeatInterval &&
-          scheduleUseAlarmManager == other.scheduleUseAlarmManager &&
           preventSuspend == other.preventSuspend &&
           foregroundService == other.foregroundService &&
           remoteConfigUrl == other.remoteConfigUrl &&
@@ -1085,7 +854,6 @@ class AppConfig {
     stopOnTerminate,
     startOnBoot,
     heartbeatInterval,
-    scheduleUseAlarmManager,
     preventSuspend,
     foregroundService,
     remoteConfigUrl,
@@ -1278,10 +1046,6 @@ class HttpConfig {
     this.maxRetries = 10,
     this.retryBackoffBase = 1000,
     this.retryBackoffCap = 300000,
-    this.enableDeltaCompression = false,
-    this.deltaCoordinatePrecision = 6,
-    this.sslPinningCertificates = const <String>[],
-    this.sslPinningFingerprints = const <String>[],
   });
 
   /// The server URL to sync locations to. `null` disables HTTP sync.
@@ -1343,50 +1107,6 @@ class HttpConfig {
   /// don't wait indefinitely. Defaults to `300000` (5 minutes).
   final int retryBackoffCap;
 
-  /// Enable delta compression for HTTP sync payloads.
-  ///
-  /// When `true`, batch sync sends one full reference location followed
-  /// by deltas relative to the previous location in the batch.
-  /// Only applies when [batchSync] is `true`.
-  ///
-  /// Reduces payload size by 60–80% for high-frequency tracking.
-  ///
-  /// Defaults to `false`.
-  final bool enableDeltaCompression;
-
-  /// Coordinate precision (decimal places) for delta encoding.
-  ///
-  /// `5` = ~1.1m precision, `6` = ~0.11m. Lower = smaller payloads.
-  /// Defaults to `6`.
-  final int deltaCoordinatePrecision;
-
-  /// PEM-encoded certificates for SSL/TLS certificate pinning.
-  ///
-  /// When non-empty, HTTP sync requests will only succeed if the server
-  /// presents a certificate chain including one of these certificates.
-  /// This prevents man-in-the-middle attacks even if the device's CA store
-  /// is compromised.
-  ///
-  /// Each entry should be the Base64-encoded body of a PEM certificate
-  /// (without the `-----BEGIN CERTIFICATE-----` / `-----END CERTIFICATE-----`
-  /// markers).
-  ///
-  /// Defaults to empty (no pinning — system CA store is used).
-  final List<String> sslPinningCertificates;
-
-  /// SHA-256 fingerprints of public keys for SSL/TLS public key pinning.
-  ///
-  /// When non-empty, HTTP sync requests will only succeed if the server's
-  /// certificate chain includes a public key matching one of these
-  /// fingerprints. Format: `"sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="`.
-  ///
-  /// Public key pinning is more resilient to certificate rotation than
-  /// certificate pinning — the server can renew its certificate as long as
-  /// the same key pair is reused.
-  ///
-  /// Defaults to empty (no pinning — system CA store is used).
-  final List<String> sslPinningFingerprints;
-
   /// Creates an [HttpConfig] from a map.
   factory HttpConfig.fromMap(Map<String, Object?> map) {
     return HttpConfig(
@@ -1417,22 +1137,7 @@ class HttpConfig {
       maxRetries: ensureInt(map['maxRetries'], fallback: 10),
       retryBackoffBase: ensureInt(map['retryBackoffBase'], fallback: 1000),
       retryBackoffCap: ensureInt(map['retryBackoffCap'], fallback: 300000),
-      enableDeltaCompression: ensureBool(
-        map['enableDeltaCompression'],
-        fallback: false,
-      ),
-      deltaCoordinatePrecision: ensureInt(
-        map['deltaCoordinatePrecision'],
-        fallback: 6,
-      ),
-      sslPinningCertificates: _castStringList(map['sslPinningCertificates']),
-      sslPinningFingerprints: _castStringList(map['sslPinningFingerprints']),
     );
-  }
-
-  static List<String> _castStringList(Object? value) {
-    if (value is List) return value.whereType<String>().toList();
-    return const <String>[];
   }
 
   /// Serializes to a map.
@@ -1454,10 +1159,6 @@ class HttpConfig {
       'maxRetries': maxRetries,
       'retryBackoffBase': retryBackoffBase,
       'retryBackoffCap': retryBackoffCap,
-      'enableDeltaCompression': enableDeltaCompression,
-      'deltaCoordinatePrecision': deltaCoordinatePrecision,
-      'sslPinningCertificates': sslPinningCertificates,
-      'sslPinningFingerprints': sslPinningFingerprints,
     };
   }
 
@@ -1482,11 +1183,7 @@ class HttpConfig {
           disableAutoSyncOnCellular == other.disableAutoSyncOnCellular &&
           maxRetries == other.maxRetries &&
           retryBackoffBase == other.retryBackoffBase &&
-          retryBackoffCap == other.retryBackoffCap &&
-          enableDeltaCompression == other.enableDeltaCompression &&
-          deltaCoordinatePrecision == other.deltaCoordinatePrecision &&
-          _listEquals(sslPinningCertificates, other.sslPinningCertificates) &&
-          _listEquals(sslPinningFingerprints, other.sslPinningFingerprints);
+          retryBackoffCap == other.retryBackoffCap;
 
   @override
   int get hashCode => Object.hash(
@@ -1503,19 +1200,7 @@ class HttpConfig {
     maxRetries,
     retryBackoffBase,
     retryBackoffCap,
-    enableDeltaCompression,
-    deltaCoordinatePrecision,
-    Object.hashAll(sslPinningCertificates),
-    Object.hashAll(sslPinningFingerprints),
   );
-
-  static bool _listEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
 }
 
 // ---------------------------------------------------------------------------

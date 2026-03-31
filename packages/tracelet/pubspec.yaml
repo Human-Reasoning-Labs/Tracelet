@@ -29,7 +29,6 @@ dependencies:
   tracelet_platform_interface: ^1.8.4
   tracelet_android: ^1.8.4
   tracelet_ios: ^1.8.4
-  tracelet_web: ^1.8.4
   collection: ^1.19.1
   meta: ^1.17.0
 
@@ -45,5 +44,3 @@ flutter:
         default_package: tracelet_android
       ios:
         default_package: tracelet_ios
-      web:
-        default_package: tracelet_web

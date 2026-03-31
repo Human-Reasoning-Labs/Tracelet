@@ -9,7 +9,6 @@ workspace:
   - packages/tracelet_platform_interface
   - packages/tracelet_android
   - packages/tracelet_ios
-  - packages/tracelet_web
   - example
 
 dev_dependencies:
@@ -91,13 +90,6 @@ melos:
     build:example:ios:
       description: Build example app for iOS
       run: flutter build ios --no-codesign --debug
-      packageFilters:
-        scope: tracelet_example
-        dirExists: lib
-
-    build:example:web:
-      description: Build example app for Web
-      run: flutter build web
       packageFilters:
         scope: tracelet_example
         dirExists: lib

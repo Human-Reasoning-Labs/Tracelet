@@ -33,7 +33,6 @@ class Geofence {
     this.notifyOnDwell = false,
     this.loiteringDelay = 0,
     this.extras = const <String, Object?>{},
-    this.vertices = const <List<double>>[],
   });
 
   /// Unique identifier for this geofence.
@@ -64,43 +63,9 @@ class Geofence {
   /// Arbitrary extra data to attach to this geofence.
   final Map<String, Object?> extras;
 
-  /// Polygon vertices for polygon geofence support.
-  ///
-  /// Each vertex is `[latitude, longitude]`. When non-empty (≥ 3 vertices),
-  /// the geofence is treated as a polygon and the [radius] is ignored.
-  /// Uses ray-casting point-in-polygon algorithm for containment checks.
-  ///
-  /// ```dart
-  /// final polygon = Geofence(
-  ///   identifier: 'campus',
-  ///   latitude: 37.422,   // centroid (used for proximity sorting)
-  ///   longitude: -122.084,
-  ///   radius: 0,           // ignored for polygon geofences
-  ///   vertices: [
-  ///     [37.423, -122.086],
-  ///     [37.424, -122.082],
-  ///     [37.421, -122.081],
-  ///     [37.420, -122.085],
-  ///   ],
-  /// );
-  /// ```
-  final List<List<double>> vertices;
-
   /// Creates a [Geofence] from a platform map.
   factory Geofence.fromMap(Map<String, Object?> map) {
     final extrasRaw = map['extras'];
-    final verticesRaw = map['vertices'];
-
-    final verticesList = <List<double>>[];
-    if (verticesRaw is List) {
-      for (final v in verticesRaw) {
-        if (v is List) {
-          verticesList.add(
-            v.map((e) => ensureDouble(e, fallback: 0.0)).toList(),
-          );
-        }
-      }
-    }
 
     return Geofence(
       identifier: map['identifier'] as String? ?? '',
@@ -116,7 +81,6 @@ class Geofence {
               (Object? k, Object? v) => MapEntry(k.toString(), v),
             )
           : const <String, Object?>{},
-      vertices: verticesList,
     );
   }
 
@@ -132,7 +96,6 @@ class Geofence {
       'notifyOnDwell': notifyOnDwell,
       'loiteringDelay': loiteringDelay,
       'extras': extras,
-      'vertices': vertices,
     };
   }
 

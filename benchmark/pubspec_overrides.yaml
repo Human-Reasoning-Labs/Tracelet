@@ -7,5 +7,3 @@ dependency_overrides:
     path: ../packages/tracelet_android
   tracelet_ios:
     path: ../packages/tracelet_ios
-  tracelet_web:
-    path: ../packages/tracelet_web
