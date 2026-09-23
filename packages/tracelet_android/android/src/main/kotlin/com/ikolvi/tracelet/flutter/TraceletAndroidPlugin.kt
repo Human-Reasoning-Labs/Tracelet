@@ -97,7 +97,8 @@ class TraceletAndroidPlugin :
         TraceletHostApi.setUp(binding.binaryMessenger, null)
         eventDispatcher.unregister()
         sdk.destroyAll()
-        headlessService.destroy()
+        // Never built when sdk.initialize() threw during attach.
+        if (::headlessService.isInitialized) headlessService.destroy()
     }
 
     // =========================================================================

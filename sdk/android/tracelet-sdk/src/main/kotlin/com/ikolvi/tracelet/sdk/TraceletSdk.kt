@@ -1406,17 +1406,21 @@ class TraceletSdk private constructor(private val context: Context) {
     // =========================================================================
 
     fun destroyAll() {
-        locationEngine.destroy()
-        motionDetector.stop()
+        // initialize() can throw part-way (Keystore or database on some
+        // handsets) and the Flutter plugin is still detached afterwards, so
+        // tear down only what was actually built — like the soundManager guard.
+        if (::locationEngine.isInitialized) locationEngine.destroy()
+        if (::motionDetector.isInitialized) motionDetector.stop()
+        if (!::configManager.isInitialized || !::stateManager.isInitialized) return
 
         val keepGeofencesAlive = !configManager.getStopOnTerminate() &&
             stateManager.enabled && stateManager.trackingMode == 1
-        if (!keepGeofencesAlive) {
+        if (!keepGeofencesAlive && ::geofenceManager.isInitialized) {
             geofenceManager.destroy()
         }
 
-        httpSyncManager.stop()
-        scheduleManager.stop()
+        if (::httpSyncManager.isInitialized) httpSyncManager.stop()
+        if (::scheduleManager.isInitialized) scheduleManager.stop()
         if (::soundManager.isInitialized) soundManager.stop()
         stopHeartbeat()
 

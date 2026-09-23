@@ -175,6 +175,36 @@ internal class TraceletSdkTest {
     }
 
     @Test
+    fun destroyAll_doesNotCrash_whenInitializeNeverCompleted() {
+        // The Flutter plugin calls initialize() on attach; when it throws
+        // before any subsystem is built, the engine still detaches the plugin
+        // later. Production crash: "lateinit property locationEngine has not
+        // been initialized" in destroyAll().
+        val sdk = TraceletSdk.getInstance(context)
+        sdk.setEventSender(NoOpEventSender())
+
+        sdk.destroyAll()
+    }
+
+    @Test
+    fun destroyAll_doesNotCrash_whenInitializeStoppedBeforeMotionDetector() {
+        // Partial initialization: locationEngine built, motionDetector not.
+        // Production crash: "lateinit property motionDetector has not been
+        // initialized".
+        val sdk = initSdk()
+        val field = TraceletSdk::class.java.getDeclaredField("motionDetector")
+        field.isAccessible = true
+        field.set(sdk, null)
+
+        try {
+            sdk.destroyAll()
+        } catch (e: IllegalStateException) {
+            // WorkManager not initialized in unit tests — expected.
+            assertTrue(e.message?.contains("WorkManager") == true)
+        }
+    }
+
+    @Test
     fun isReady_isFalseBeforeReady() {
         val sdk = initSdk()
         assertFalse(sdk.isReady)
